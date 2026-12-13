@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nagy értékű lopás II – USA (6★ Katonai Zár & Tankok)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a0612; color: #f8fafc;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+
+  /* 10 mp Vice City / Miami naplemente betöltőképernyő */
+  #loading-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: linear-gradient(155deg, #1e1b4b 0%, #581c87 38%, #db2777 75%, #f97316 100%);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 28px 36px; transition: opacity 0.45s ease;
+  }
+  .top-row {
+    display: flex; justify-content: space-between;
+    font-size: 12px; letter-spacing: 2px; font-weight: 700; color: #f3e8ff;
+  }
+  .center-title { text-align: center; margin: auto 0; }
+  .center-title h1 {
+    font-size: clamp(34px, 5vw, 58px); font-weight: 900; letter-spacing: 2px;
+    text-shadow: 0 6px 26px rgba(0,0,0,0.75);
+  }
+  .center-title p {
+    margin-top: 8px; font-size: 14px; letter-spacing: 3px;
+    color: #fde047; font-weight: 700;
+  }
+  .load-box {
+    max-width: 780px; width: 100%; margin: 0 auto;
+    background: rgba(15, 10, 28, 0.85);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 12px; padding: 14px 18px;
+  }
+  #load-msg { font-size: 13px; font-weight: 700; color: #f472b6; text-align: center; }
+  .bar-bg {
+    width: 100%; height: 8px; background: rgba(255,255,255,0.12);
+    border-radius: 4px; overflow: hidden; margin-top: 10px;
+  }
+  #bar-fill {
+    width: 0%; height: 100%;
+    background: linear-gradient(90deg, #ec4899, #facc15, #38bdf8);
+  }
+
+  /* 3D Vászon */
+  #game-canvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    display: block; z-index: 1; cursor: crosshair;
+  }
+
+  /* Célkereszt */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 18px; height: 18px; pointer-events: none; z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255, 255, 255, 0.88);
+  }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 12px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    z-index: 20; pointer-events: none; gap: 12px;
+  }
+  .panel {
+    background: rgba(18, 12, 34, 0.86);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(244, 114, 182, 0.28);
+    border-radius: 12px; padding: 10px 14px;
+    pointer-events: auto;
+  }
+  #char-title { font-size: 15px; font-weight: 900; color: #f472b6; }
+  #char-sub { font-size: 11px; color: #e2e8f0; margin-top: 2px; }
+  #money-val { font-size: 14px; font-weight: 800; color: #4ade80; margin-top: 4px; }
+  .bars { display: flex; gap: 6px; margin-top: 5px; }
+  .b-wrap { width: 75px; height: 7px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; }
+  #hp-bar { width: 100%; height: 100%; background: #ef4444; transition: width 0.2s; }
+  #arm-bar { width: 100%; height: 100%; background: #38bdf8; transition: width 0.2s; }
+
+  .right-col { text-align: right; max-width: 320px; }
+  #wanted { font-size: 15px; color: #facc15; letter-spacing: 2px; font-weight: 900; }
+  #wanted.max-wanted { color: #ef4444; text-shadow: 0 0 10px rgba(239,68,68,0.85); }
+  #lockdown-badge {
+    display: none; margin-top: 3px; padding: 2px 7px; border-radius: 5px;
+    background: #991b1b; border: 1px solid #f87171; color: #fef08a;
+    font-size: 10px; font-weight: 900; letter-spacing: 0.6px;
+  }
+  #zone-name { font-size: 13px; font-weight: 800; color: #fff; margin-top: 3px; }
+  #weapon-name { font-size: 11px; color: #fde047; margin-top: 3px; font-weight: 700; }
+
+  /* Küldetés és Rablás box */
+  #mission-panel {
+    position: fixed; top: 114px; right: 14px; width: 275px;
+    background: rgba(18, 12, 34, 0.88);
+    border: 1px solid rgba(244, 114, 182, 0.45);
+    border-left: 4px solid #ec4899;
+    border-radius: 10px; padding: 10px 12px;
+    z-index: 22; font-size: 11.5px;
+  }
+  #mission-title { font-weight: 900; color: #f472b6; font-size: 12px; text-transform: uppercase; }
+  #mission-desc { color: #e2e8f0; margin-top: 4px; line-height: 1.35; }
+  #mission-dist { color: #38bdf8; font-weight: 700; margin-top: 5px; }
+  #mission-btn {
+    margin-top: 7px; width: 100%; padding: 6px; border-radius: 6px;
+    background: #ec4899; color: #fff; font-weight: 800; border: none; cursor: pointer;
+    font-size: 11px;
+  }
+  #mission-btn:hover { background: #f472b6; }
+  #rob-btn {
+    margin-top: 5px; width: 100%; padding: 6px; border-radius: 6px;
+    background: #dc2626; color: #fff; font-weight: 900; border: none; cursor: pointer;
+    font-size: 11px; letter-spacing: 0.5px;
+  }
+  #rob-btn:hover { background: #ef4444; }
+  #sixstar-btn {
+    margin-top: 5px; width: 100%; padding: 6px; border-radius: 6px;
+    background: #7f1d1d; color: #fef08a; border: 1px solid #ef4444;
+    font-weight: 900; border-radius: 6px; cursor: pointer; font-size: 11px;
+  }
+  #sixstar-btn:hover { background: #991b1b; }
+  #rob-status {
+    margin-top: 6px; font-size: 11px; font-weight: 800; color: #fde047; display: none;
+  }
+
+  /* Letartóztatás overlay */
+  #busted-overlay {
+    position: fixed; inset: 0; background: rgba(10, 6, 18, 0.88);
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 500; text-align: center; padding: 20px;
+  }
+  #busted-title { font-size: 46px; font-weight: 900; color: #ef4444; letter-spacing: 3px; }
+  #busted-sub { font-size: 15px; color: #e2e8f0; margin-top: 8px; }
+
+  /* USA Helyszín gombok (1-4) */
+  #loc-bar {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; z-index: 25; flex-wrap: wrap; justify-content: center;
+  }
+  .loc-btn {
+    padding: 6px 11px; border-radius: 8px;
+    background: rgba(18, 12, 34, 0.88); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.22);
+    font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .loc-btn:hover { border-color: #f472b6; color: #fff; }
+  .loc-btn.active { background: #db2777; border-color: #f9a8d4; color: #fff; }
+
+  /* Minimap */
+  #minimap {
+    position: fixed; bottom: 14px; left: 14px;
+    width: 150px; height: 150px; border-radius: 12px;
+    background: rgba(15, 10, 28, 0.92);
+    border: 2px solid rgba(244, 114, 182, 0.65);
+    z-index: 20; overflow: hidden;
+  }
+
+  /* Értesítés */
+  #msg-box {
+    position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+    background: rgba(18, 12, 34, 0.92);
+    border-left: 4px solid #ec4899;
+    padding: 7px 14px; border-radius: 8px;
+    font-size: 12px; color: #f8fafc; z-index: 25;
+    max-width: 82%; text-align: center; pointer-events: none;
+  }
+
+  /* Alsó vezérlősáv */
+  #controls-hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(18, 12, 34, 0.92);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 7px 14px;
+    font-size: 11px; color: #cbd5e1; z-index: 25;
+    display: flex; gap: 9px; flex-wrap: wrap; justify-content: center;
+  }
+  #controls-hint b { color: #fde047; }
+  .ui-btn {
+    background: #2e1065; color: #fff; border: 1px solid #6b21a8;
+    padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .ui-btn:hover { border-color: #f472b6; }
+</style>
+</head>
+<body>
+
+<div id="loading-screen" onclick="skipLoad()">
+  <div class="top-row">
+    <span>NAGY ÉRTÉKŰ LOPÁS II • AMERIKAI EGYESÜLT ÁLLAMOK (USA)</span>
+    <span>6★ KATONAI ZÁR • TANKOK • MIAMI • NEW YORK • LAS VEGAS • ROUTE 66</span>
+  </div>
+  <div class="center-title">
+    <h1>NAGY ÉRTÉKŰ LOPÁS II</h1>
+    <p>6★ KATONAI RIADÓ • VÁROSZÁR • HARCTANKOK</p>
+  </div>
+  <div class="load-box">
+    <div id="load-msg">3D Amerikai metropolisz, katonai zár és tankok betöltése...</div>
+    <div class="bar-bg"><div id="bar-fill"></div></div>
+  </div>
+</div>
+
+<div id="busted-overlay">
+  <div id="busted-title">BUSTED! ELKAPTAK!</div>
+  <div id="busted-sub">A hadsereg és az USPD elfogott! Óvadék: -$2,500.</div>
+</div>
+
+<canvas id="game-canvas"></canvas>
+<div id="crosshair"></div>
+
+<div id="hud">
+  <div class="panel">
+    <div id="char-title">MÁTÉ (USA EDITION)</div>
+    <div id="char-sub">Miami fehér zakó • Fonott haj • Aranylánc</div>
+    <div id="money-val">$25,000</div>
+    <div class="bars">
+      <div class="b-wrap"><div id="hp-bar"></div></div>
+      <div class="b-wrap"><div id="arm-bar"></div></div>
+    </div>
+  </div>
+
+  <div class="panel right-col">
+    <div id="wanted">☆☆☆☆☆☆</div>
+    <div id="lockdown-badge">6★ VÁROSZÁR AKTÍV • TANKOK & KATONÁK</div>
+    <div id="zone-name">Miami – Ocean Drive & Pálmafák</div>
+    <div id="weapon-name">Fegyver: Desert Eagle (X: váltás)</div>
+  </div>
+</div>
+
+<div id="mission-panel">
+  <div id="mission-title">USA Küldetések, Rablás & 6★</div>
+  <div id="mission-desc">Indíts melót, rablást, vagy aktiváld a 6★ katonai zárat!</div>
+  <div id="mission-dist"></div>
+  <button type="button" id="mission-btn" onclick="startNextMission()">Új küldetés indítása (M)</button>
+  <button type="button" id="rob-btn" onclick="startRobbery()">Rablás indítása (B)</button>
+  <button type="button" id="sixstar-btn" onclick="triggerSixStars()">6★ Katonai Zár & Tankok (K)</button>
+  <div id="rob-status"></div>
+</div>
+
+<div id="loc-bar">
+  <button type="button" class="loc-btn active" onclick="teleportZone(0)">1. Miami Beach</button>
+  <button type="button" class="loc-btn" onclick="teleportZone(1)">2. New York (Manhattan)</button>
+  <button type="button" class="loc-btn" onclick="teleportZone(2)">3. Las Vegas Strip</button>
+  <button type="button" class="loc-btn" onclick="teleportZone(3)">4. Route 66 Sztráda</button>
+</div>
+
+<canvas id="minimap" width="150" height="150"></canvas>
+
+<div id="msg-box"><b>Máté (USA):</b> Üdv Amerikában! Vigyázz: 6★ körözésnél lezárják az utcákat, és jönnek a tankok + katonák!</div>
+
+<div id="controls-hint">
+  <span><b>WASD</b> Mozgás</span>
+  <span><b>Egér / Q-E</b> Kamera</span>
+  <span><b>Bal klikk</b> Lövés</span>
+  <button type="button" class="ui-btn" onclick="toggleVehicle()">Sportkocsi Be/Ki (F)</button>
+  <button type="button" class="ui-btn" onclick="cycleWeapon()">Fegyver (X)</button>
+  <button type="button" class="ui-btn" onclick="startNextMission()">Küldetés (M)</button>
+  <button type="button" class="ui-btn" onclick="startRobbery()">Rablás (B)</button>
+  <button type="button" class="ui-btn" onclick="triggerSixStars()">6★ Zár (K)</button>
+  <button type="button" class="ui-btn" onclick="openShop()">Bolt -$1,000 (R)</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  // 1. 10 mp betöltőképernyő
+  var loadStart = Date.now();
+  var loadTime = 10000;
+  var loaded = false;
+  var loadMsgs = [
+    "3D USA térkép építése: Miami Beach, New York, Las Vegas, Route 66...",
+    "Katonai útlezárások, harctankok és rohamkatonák bevetésre készen...",
+    "Amerikai lakosság, sárga taxik és USPD rendőrség betöltése...",
+    "Máté amerikai gardróbja, rablásai és 6★ zónája készen áll!"
+  ];
+  var lTimer = setInterval(function() {
+    var el = Date.now() - loadStart;
+    var pct = Math.min(100, (el / loadTime) * 100);
+    var bf = document.getElementById('bar-fill');
+    if (bf) bf.style.width = pct + "%";
+    var idx = Math.min(3, Math.floor(el / 2500));
+    var lm = document.getElementById('load-msg');
+    if (lm) lm.textContent = loadMsgs[idx];
+    if (el >= loadTime) window.skipLoad();
+  }, 150);
+
+  window.skipLoad = function() {
+    if (loaded) return;
+    loaded = true;
+    clearInterval(lTimer);
+    var ls = document.getElementById('loading-screen');
+    if (ls) {
+      ls.style.opacity = "0";
+      setTimeout(function() { ls.style.display = "none"; }, 400);
+    }
+  };
+
+  if (typeof THREE === "undefined") {
+    document.getElementById('msg-box').innerHTML = "<b>Hiba:</b> A 3D motor (Three.js) betöltéséhez internetkapcsolat szükséges.";
+    return;
+  }
+
+  // 2. Three.js 3D USA Világ
+  var canvas = document.getElementById('game-canvas');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xfb7185);
+  scene.fog = new THREE.Fog(0xfda4af, 95, 360);
+
+  var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 480);
+
+  var hemiLight = new THREE.HemisphereLight(0xfff1f2, 0x311042, 0.9);
+  scene.add(hemiLight);
+
+  var dirLight = new THREE.DirectionalLight(0xfef08a, 1.15);
+  dirLight.position.set(110, 150, 80);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
+  scene.add(dirLight);
+
+  // Talaj + Atlanti-óceán & Miami homokos part
+  var ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(720, 720),
+    new THREE.MeshLambertMaterial({ color: 0x334155 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  var beachSand = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 640),
+    new THREE.MeshLambertMaterial({ color: 0xfde047 })
+  );
+  beachSand.rotation.x = -Math.PI / 2;
+  beachSand.position.set(115, 0.05, 0);
+  scene.add(beachSand);
+
+  var ocean = new THREE.Mesh(
+    new THREE.PlaneGeometry(230, 640),
+    new THREE.MeshLambertMaterial({ color: 0x06b6d4 })
+  );
+  ocean.rotation.x = -Math.PI / 2;
+  ocean.position.set(250, 0.09, 0);
+  scene.add(ocean);
+
+  // Amerikai többsávos sugárutak
+  var roadMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  function addRoad(x, z, w, d) {
+    var r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), roadMat);
+    r.position.set(x, 0.07, z);
+    r.receiveShadow = true;
+    scene.add(r);
+  }
+  addRoad(0, 0, 18, 540);
+  addRoad(0, 0, 540, 18);
+  addRoad(72, 0, 16, 540);
+  addRoad(-125, 0, 16, 540);
+  addRoad(0, -145, 540, 16);
+  addRoad(0, 145, 540, 16);
+
+  // Épületek
+  var colliders = [];
+  var nyColors = [0x1e293b, 0x334155, 0x0f172a, 0x1d4ed8, 0x475569];
+  var miamiColors = [0xf472b6, 0x38bdf8, 0xfef08a, 0xf8fafc, 0xc084fc];
+  var vegasColors = [0xd97706, 0xe11d48, 0x7c3aed, 0xfacc15];
+
+  function createBuilding(x, z, w, h, d, colorHex, hasNeonRoof) {
+    var mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshLambertMaterial({ color: colorHex })
+    );
+    mesh.position.set(x, h / 2, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    if (hasNeonRoof) {
+      var neon = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.6, 1.2, d + 0.6),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6 })
+      );
+      neon.position.set(x, h + 0.6, z);
+      scene.add(neon);
+    }
+
+    colliders.push({ minX: x - w / 2 - 0.8, maxX: x + w / 2 + 0.8, minZ: z - d / 2 - 0.8, maxZ: z + d / 2 + 0.8 });
+  }
+
+  for (var bx = -85; bx <= 35; bx += 38) {
+    for (var bz = -110; bz <= 110; bz += 38) {
+      if (Math.abs(bx) < 18 || Math.abs(bz) < 18) continue;
+      var bh = 32 + ((Math.abs(bx * 5 + bz) % 5) * 14);
+      createBuilding(bx, bz, 24, bh, 24, nyColors[Math.abs(bx + bz) % nyColors.length], false);
+    }
+  }
+
+  for (var mz = -110; mz <= 110; mz += 36) {
+    if (Math.abs(mz) < 16) continue;
+    createBuilding(48, mz, 18, 22, 22, miamiColors[Math.abs(mz) % miamiColors.length], true);
+  }
+
+  for (var vz = -105; vz <= 105; vz += 42) {
+    if (Math.abs(vz) < 16) continue;
+    createBuilding(-162, vz, 26, 28, 26, vegasColors[Math.abs(vz) % vegasColors.length], true);
+  }
+
+  // Pálmafák
+  var palmTrunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+  var palmLeafMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+  function createPalmTree(x, z) {
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 6.5, 6), palmTrunkMat);
+    trunk.position.set(x, 3.25, z);
+    var leaves = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.2, 7), palmLeafMat);
+    leaves.position.set(x, 6.8, z);
+    scene.add(trunk, leaves);
+  }
+  for (var pz = -220; pz <= 220; pz += 20) {
+    createPalmTree(84, pz);
+    createPalmTree(96, pz + 10);
+  }
+
+  // 3. Karakter építő (Máté, járókelők, USPD rendőrök, 6★ Rohamkatonák)
+  function createHumanModel(opts) {
+    var g = new THREE.Group();
+    var skin = new THREE.MeshLambertMaterial({ color: opts.skin || 0xd99b72 });
+    var topM = new THREE.MeshLambertMaterial({ color: opts.shirt || 0x3b82f6 });
+    var legM = new THREE.MeshLambertMaterial({ color: opts.pants || 0x1e293b });
+    var hairM = new THREE.MeshLambertMaterial({ color: opts.hair || 0x18181b });
+
+    var lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.92, 0.32), legM);
+    lLeg.position.set(-0.19, 0.52, 0);
+    var rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.92, 0.32), legM);
+    rLeg.position.set(0.19, 0.52, 0);
+
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.02, 0.42), topM);
+    body.position.set(0, 1.48, 0);
+    body.castShadow = true;
+
+    var lArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.88, 0.24), topM);
+    lArm.position.set(-0.52, 1.48, 0);
+    var rArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.88, 0.24), topM);
+    rArm.position.set(0.52, 1.48, 0);
+
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.5, 0.48), skin);
+    head.position.set(0, 2.28, 0);
+
+    var hair = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.52), hairM);
+    hair.position.set(0, 2.55, 0);
+
+    g.add(lLeg, rLeg, body, lArm, rArm, head, hair);
+
+    if (opts.isMate) {
+      var pinkShirt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.96, 0.44), new THREE.MeshLambertMaterial({ color: 0xec4899 }));
+      pinkShirt.position.set(0, 1.48, 0.01);
+      g.add(pinkShirt);
+
+      var gold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      var chain = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 8, 16, Math.PI), gold);
+      chain.rotation.x = Math.PI;
+      chain.position.set(0, 1.88, 0.23);
+      g.add(chain);
+
+      for (var bIdx = -2; bIdx <= 2; bIdx++) {
+        var braid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.09), hairM);
+        braid.position.set(bIdx * 0.1, 2.26, -0.26);
+        g.add(braid);
+      }
+    }
+
+    if (opts.isPolice) {
+      var cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.58), new THREE.MeshLambertMaterial({ color: 0x090d16 }));
+      cap.position.set(0, 2.58, 0.03);
+      var badge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.05), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      badge.position.set(-0.2, 1.72, 0.22);
+      g.add(cap, badge);
+    }
+
+    if (opts.isSoldier) {
+      var helmet = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.62), new THREE.MeshLambertMaterial({ color: 0x2f3e26 }));
+      helmet.position.set(0, 2.58, 0.02);
+      var rifle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 1.15), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+      rifle.position.set(0.32, 1.45, 0.45);
+      g.add(helmet, rifle);
+    }
+
+    return { group: g, lLeg: lLeg, rLeg: rLeg, lArm: lArm, rArm: rArm };
+  }
+
+  // 4. Máté
+  var mateRig = createHumanModel({
+    skin: 0x7c4a2d,
+    shirt: 0xf8fafc,
+    pants: 0xf1f5f9,
+    hair: 0x18181b,
+    isMate: true
+  });
+  var mateGroup = mateRig.group;
+  mateGroup.position.set(72, 0, 10);
+  scene.add(mateGroup);
+
+  // 5. Autók és 6★ Harctank építő
+  function buildCar(colorHex, isPoliceCar) {
+    var carG = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.72, 4.9), new THREE.MeshLambertMaterial({ color: colorHex }));
+    body.position.y = 0.64;
+    body.castShadow = true;
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.62, 2.6), new THREE.MeshLambertMaterial({ color: isPoliceCar ? 0xf8fafc : 0x0f172a }));
+    cabin.position.set(0, 1.28, -0.25);
+
+    var wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12);
+    var wheelMat = new THREE.MeshLambertMaterial({ color: 0x090d16 });
+    [[-1.15, 0.42, 1.5], [1.15, 0.42, 1.5], [-1.15, 0.42, -1.5], [1.15, 0.42, -1.5]].forEach(function(p) {
+      var w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(p[0], p[1], p[2]);
+      carG.add(w);
+    });
+
+    carG.add(body, cabin);
+
+    if (isPoliceCar) {
+      var sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      sirenRed.position.set(-0.35, 1.68, -0.1);
+      var sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+      sirenBlue.position.set(0.35, 1.68, -0.1);
+      carG.add(sirenRed, sirenBlue);
+      carG.userData.sirenRed = sirenRed;
+      carG.userData.sirenBlue = sirenBlue;
+    }
+
+    return carG;
+  }
+
+  function buildTank() {
+    var tankG = new THREE.Group();
+    var camo = new THREE.MeshLambertMaterial({ color: 0x3b4d2b });
+    var darkTrack = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+    // Lánctalpak
+    var leftTrack = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 6.2), darkTrack);
+    leftTrack.position.set(-1.55, 0.44, 0);
+    var rightTrack = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 6.2), darkTrack);
+    rightTrack.position.set(1.55, 0.44, 0);
+
+    // Páncéltest
+    var hull = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.05, 5.8), camo);
+    hull.position.set(0, 0.92, 0);
+    hull.castShadow = true;
+
+    // Forgó torony
+    var turret = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.82, 2.7), camo);
+    turret.position.set(0, 1.78, -0.2);
+
+    // Lövegcső
+    var barrel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 3.6), darkTrack);
+    barrel.position.set(0, 1.78, 2.0);
+
+    tankG.add(leftTrack, rightTrack, hull, turret, barrel);
+    tankG.userData.turret = turret;
+    return tankG;
+  }
+
+  var playerCar = buildCar(0xf8fafc, false);
+  playerCar.position.set(76, 0, 14);
+  scene.add(playerCar);
+
+  var trafficCars = [
+    { mesh: buildCar(0xfacc15, false), axis: 'z', dir: 1, speed: 0.36, min: -250, max: 250 },
+    { mesh: buildCar(0xfacc15, false), axis: 'z', dir: -1, speed: 0.32, min: -250, max: 250 },
+    { mesh: buildCar(0xec4899, false), axis: 'x', dir: 1, speed: 0.40, min: -250, max: 250 }
+  ];
+  trafficCars[0].mesh.position.set(-4, 0, -90);
+  trafficCars[1].mesh.position.set(4, 0, 95);
+  trafficCars[2].mesh.position.set(-110, 0, -4);
+  trafficCars.forEach(function(tc) {
+    if (tc.axis === 'x') tc.mesh.rotation.y = Math.PI / 2;
+    scene.add(tc.mesh);
+  });
+
+  // 6. Járókelők
+  var civilians = [];
+  var shirtColors = [0xf472b6, 0x38bdf8, 0xfacc15, 0xa855f7, 0xf8fafc, 0x34d399, 0xfb923c];
+  var pantColors = [0x1e293b, 0x334155, 0xf1f5f9, 0x1e3a8a];
+  var skinColors = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524];
+
+  function spawnCivilians() {
+    var hubs = [
+      { cx: 72, cz: 0, spread: 70, count: 12 },
+      { cx: -15, cz: 0, spread: 85, count: 10 },
+      { cx: -125, cz: 0, spread: 65, count: 6 }
+    ];
+    hubs.forEach(function(h) {
+      for (var i = 0; i < h.count; i++) {
+        var rig = createHumanModel({
+          skin: skinColors[i % skinColors.length],
+          shirt: shirtColors[(i + h.count) % shirtColors.length],
+          pants: pantColors[i % pantColors.length]
+        });
+        var px = h.cx + (Math.random() - 0.5) * h.spread;
+        var pz = h.cz + (Math.random() - 0.5) * h.spread;
+        rig.group.position.set(px, 0, pz);
+        scene.add(rig.group);
+        civilians.push({
+          rig: rig,
+          dirX: (Math.random() - 0.5) * 2,
+          dirZ: (Math.random() - 0.5) * 2,
+          walkPhase: Math.random() * 6,
+          alive: true,
+          respawnTimer: 0
+        });
+      }
+    });
+  }
+  spawnCivilians();
+
+  // 7. Rendőrség, 6★ Katonák, Tankok és Város/Utca Lezárás (Barikádok)
+  var policeUnits = [];
+  var policeCars = [];
+  var militarySoldiers = [];
+  var militaryTanks = [];
+  var roadblockMeshes = [];
+  var roadblockColliders = [];
+  var lockdownActive = false;
+
+  function buildRoadblockZone(cx, cz) {
+    var group = new THREE.Group();
+    var barrierMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    var stripeMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+    var spots = [
+      { dx: -6.5, dz: 0, rotY: 0 },
+      { dx: 6.5, dz: 0, rotY: 0 },
+      { dx: 0, dz: -7.5, rotY: Math.PI / 2 },
+      { dx: 0, dz: 7.5, rotY: Math.PI / 2 }
+    ];
+
+    spots.forEach(function(s) {
+      var bGroup = new THREE.Group();
+      var base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.3, 1.2), barrierMat);
+      base.position.y = 0.65;
+      var warn = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.32, 1.3), stripeMat);
+      warn.position.y = 0.95;
+      bGroup.add(base, warn);
+      bGroup.position.set(cx + s.dx, 0, cz + s.dz);
+      bGroup.rotation.y = s.rotY;
+      group.add(bGroup);
+
+      // Fizikai akadály
+      var halfW = s.rotY === 0 ? 2.6 : 0.65;
+      var halfD = s.rotY === 0 ? 0.65 : 2.6;
+      var col = {
+        minX: (cx + s.dx) - halfW,
+        maxX: (cx + s.dx) + halfW,
+        minZ: (cz + s.dz) - halfD,
+        maxZ: (cz + s.dz) + halfD
+      };
+      colliders.push(col);
+      roadblockColliders.push(col);
+    });
+
+    scene.add(group);
+    roadblockMeshes.push(group);
+  }
+
+  function enableCityLockdown() {
+    if (lockdownActive) return;
+    lockdownActive = true;
+    // Utcai lezárások Miami, New York és Las Vegas fő csomópontjainál
+    buildRoadblockZone(72, -15);
+    buildRoadblockZone(0, -15);
+    buildRoadblockZone(-125, -15);
+    document.getElementById('lockdown-badge').style.display = "inline-block";
+    notify("6★ VÁROSZÁR! Az utcákat lezárták – katonák és tankok érkeznek!");
+  }
+
+  function disableCityLockdown() {
+    if (!lockdownActive) return;
+    lockdownActive = false;
+    roadblockMeshes.forEach(function(rm) { scene.remove(rm); });
+    roadblockMeshes = [];
+    roadblockColliders.forEach(function(rc) {
+      var idx = colliders.indexOf(rc);
+      if (idx !== -1) colliders.splice(idx, 1);
+    });
+    roadblockColliders = [];
+    militarySoldiers.forEach(function(ms) { scene.remove(ms.rig.group); });
+    militarySoldiers = [];
+    militaryTanks.forEach(function(mt) { scene.remove(mt.mesh); });
+    militaryTanks = [];
+    document.getElementById('lockdown-badge').style.display = "none";
+  }
+
+  function spawnPoliceWave() {
+    if (wanted <= 0) return;
+    var targetPos = inVehicle ? playerCar.position : mateGroup.position;
+
+    var desiredCops = wanted * 2;
+    while (policeUnits.length < desiredCops) {
+      var angle = Math.random() * Math.PI * 2;
+      var dist = 26 + Math.random() * 14;
+      var rig = createHumanModel({
+        skin: 0xe0ac69,
+        shirt: 0x0f172a,
+        pants: 0x090d16,
+        isPolice: true
+      });
+      rig.group.position.set(targetPos.x + Math.cos(angle) * dist, 0, targetPos.z + Math.sin(angle) * dist);
+      scene.add(rig.group);
+      policeUnits.push({
+        rig: rig,
+        hp: 85,
+        walkPhase: 0,
+        shootCooldown: 55
+      });
+    }
+
+    var desiredCars = wanted >= 2 ? Math.min(2, wanted - 1) : 0;
+    while (policeCars.length < desiredCars) {
+      var cAngle = Math.random() * Math.PI * 2;
+      var cDist = 42 + Math.random() * 15;
+      var pCar = buildCar(0x090d16, true);
+      pCar.position.set(targetPos.x + Math.cos(cAngle) * cDist, 0, targetPos.z + Math.sin(cAngle) * cDist);
+      scene.add(pCar);
+      policeCars.push({ mesh: pCar, speed: 0.44 });
+    }
+
+    if (wanted >= 6) {
+      enableCityLockdown();
+
+      while (militarySoldiers.length < 6) {
+        var sAngle = Math.random() * Math.PI * 2;
+        var sDist = 24 + Math.random() * 12;
+        var sRig = createHumanModel({
+          skin: 0xc68642,
+          shirt: 0x3b4d2b,
+          pants: 0x26321d,
+          isSoldier: true
+        });
+        sRig.group.position.set(targetPos.x + Math.cos(sAngle) * sDist, 0, targetPos.z + Math.sin(sAngle) * sDist);
+        scene.add(sRig.group);
+        militarySoldiers.push({
+          rig: sRig,
+          hp: 130,
+          walkPhase: 0,
+          shootCooldown: 45
+        });
+      }
+
+      while (militaryTanks.length < 2) {
+        var tAngle = Math.random() * Math.PI * 2;
+        var tDist = 46 + Math.random() * 14;
+        var tMesh = buildTank();
+        tMesh.position.set(targetPos.x + Math.cos(tAngle) * tDist, 0, targetPos.z + Math.sin(tAngle) * tDist);
+        scene.add(tMesh);
+        militaryTanks.push({
+          mesh: tMesh,
+          hp: 350,
+          cannonCooldown: 110
+        });
+      }
+    } else {
+      disableCityLockdown();
+    }
+  }
+
+  function clearAllPolice() {
+    policeUnits.forEach(function(p) { scene.remove(p.rig.group); });
+    policeUnits = [];
+    policeCars.forEach(function(pc) { scene.remove(pc.mesh); });
+    policeCars = [];
+    disableCityLockdown();
+  }
+
+  // 8. USA Küldetések
+  var missions = [
+    {
+      title: "1. Miami Ocean Drive Deal",
+      desc: "Menj el a Miami kikötői találkozópontra (sárga jelző), és vedd át a táskát!",
+      x: 72, z: -70, reward: 15000, addsWanted: 0
+    },
+    {
+      title: "2. Wall Street Páncélautó",
+      desc: "Juss el a New York-i felhőkarcolók közé, és szerezd meg a kódokat!",
+      x: -20, z: -55, reward: 30000, addsWanted: 1
+    },
+    {
+      title: "3. Las Vegas Kaszinó Rablás",
+      desc: "Törj be a Las Vegas Strip főkaszinójába (nyugati zóna)!",
+      x: -125, z: -30, reward: 50000, addsWanted: 2
+    },
+    {
+      title: "4. Route 66 Határátkelés",
+      desc: "Száguldj végig a Route 66 sztrádán az északi kijáratig!",
+      x: -50, z: -145, reward: 75000, addsWanted: 2
+    }
+  ];
+  var currentMissionIdx = -1;
+  var missionActive = false;
+
+  var missionMarker = new THREE.Group();
+  var mRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.5, 3.4, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  mRing.rotation.x = -Math.PI / 2;
+  mRing.position.y = 0.25;
+  var mBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.6, 0.6, 28, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+  );
+  mBeam.position.y = 14;
+  missionMarker.add(mRing, mBeam);
+  missionMarker.visible = false;
+  scene.add(missionMarker);
+
+  window.startNextMission = function() {
+    currentMissionIdx = (currentMissionIdx + 1) % missions.length;
+    var m = missions[currentMissionIdx];
+    missionActive = true;
+    missionMarker.position.set(m.x, 0, m.z);
+    missionMarker.visible = true;
+    if (m.addsWanted > 0) addWanted(m.addsWanted);
+    updateMissionUI();
+    notify("USA Küldetés elindítva: " + m.title + " – Kövesd a sárga jelzőt!");
+  };
+
+  function updateMissionUI() {
+    var tEl = document.getElementById('mission-title');
+    var dEl = document.getElementById('mission-desc');
+    var distEl = document.getElementById('mission-dist');
+    var btnEl = document.getElementById('mission-btn');
+
+    if (!missionActive) {
+      tEl.textContent = "USA Küldetések, Rablás & 6★";
+      dEl.textContent = "Indíts melót, rablást, vagy aktiváld a 6★ katonai zárat!";
+      distEl.textContent = "";
+      btnEl.textContent = "Küldetés indítása (M)";
+      return;
+    }
+    var m = missions[currentMissionIdx];
+    var pPos = inVehicle ? playerCar.position : mateGroup.position;
+    var dist = Math.round(Math.hypot(pPos.x - m.x, pPos.z - m.z));
+    tEl.textContent = m.title + " (+$" + m.reward.toLocaleString('en-US') + ")";
+    dEl.textContent = m.desc;
+    distEl.textContent = "Távolság a céltól: " + dist + " m";
+    btnEl.textContent = "Következő küldetés (M)";
+  }
+
+  // 8B. RABLÁSI RENDSZER
+  var heists = [
+    {
+      name: "Miami Beach Ékszerbolt",
+      desc: "Menj a Miami ékszerbolthoz (piros/arany jelző), tördd fel a széfet, és menekülj meg!",
+      x: 72, z: -38, payout: 22000, stars: 2
+    },
+    {
+      name: "Wall Street Központi Bank",
+      desc: "Juss be a New York-i bank széfjéhez, zsákmányold el a dollárt, és rázd le az USPD-t!",
+      x: -20, z: -25, payout: 45000, stars: 3
+    },
+    {
+      name: "Las Vegas VIP Kaszinó Széf",
+      desc: "Törj fel a Las Vegas-i kaszinó főszéfjét – hatalmas zsákmány, de azonnal 4★ körözés!",
+      x: -125, z: -65, payout: 80000, stars: 4
+    }
+  ];
+  var heistIdx = -1;
+  var heistActive = false;
+  var crackProgress = 0;
+
+  var heistMarker = new THREE.Group();
+  var hRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.8, 3.8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+  );
+  hRing.rotation.x = -Math.PI / 2;
+  hRing.position.y = 0.28;
+  var hSafe = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 1.8, 1.8),
+    new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+  );
+  hSafe.position.y = 0.9;
+  var hBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.7, 0.7, 32, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+  );
+  hBeam.position.y = 16;
+  heistMarker.add(hRing, hSafe, hBeam);
+  heistMarker.visible = false;
+  scene.add(heistMarker);
+
+  window.startRobbery = function() {
+    heistIdx = (heistIdx + 1) % heists.length;
+    var h = heists[heistIdx];
+    heistActive = true;
+    crackProgress = 0;
+    heistMarker.position.set(h.x, 0, h.z);
+    heistMarker.visible = true;
+    addWanted(Math.max(1, h.stars - 1));
+    var st = document.getElementById('rob-status');
+    if (st) {
+      st.style.display = "block";
+      st.textContent = "RABLÁS: " + h.name + " – Állj a piros széfhez! (0%)";
+    }
+    notify("RABLÁS INDUL: " + h.name + "! Menj a piros jelzőhöz és törd fel a széfet! (Zsákmány: +$" + h.payout.toLocaleString('en-US') + ")");
+  };
+
+  // 9. Játékállapot
+  var inVehicle = false;
+  var carSpeed = 0;
+  var money = 25000;
+  var hp = 100;
+  var armor = 100;
+  var wanted = 0;
+  var wantedCooldown = 0;
+  var arrestProgress = 0;
+  var bustedLock = false;
+  var velY = 0;
+  var onGround = true;
+  var walkAnim = 0;
+
+  var weapons = [
+    { name: "Desert Eagle", dmg: 45, speed: 2.4 },
+    { name: "M4 Carbine", dmg: 35, speed: 3.0 },
+    { name: "Remington Shotgun", dmg: 90, speed: 2.1 }
+  ];
+  var weaponIdx = 0;
+  var bullets = [];
+  var enemyBullets = [];
+  var camYaw = 0;
+  var camPitch = 0.25;
+  var keys = {};
+
+  function notify(text) {
+    var box = document.getElementById('msg-box');
+    if (box) box.innerHTML = "<b>Máté (USA):</b> " + text;
+  }
+
+  function addWanted(amount) {
+    wanted = Math.min(6, wanted + amount);
+    wantedCooldown = 900;
+    spawnPoliceWave();
+    updateHUD();
+  }
+
+  window.triggerSixStars = function() {
+    wanted = 6;
+    wantedCooldown = 1200;
+    spawnPoliceWave();
+    updateHUD();
+  };
+
+  function triggerBusted(reasonText) {
+    if (bustedLock) return;
+    bustedLock = true;
+    var ov = document.getElementById('busted-overlay');
+    document.getElementById('busted-title').textContent = reasonText || "BUSTED! ELKAPTAK!";
+    document.getElementById('busted-sub').textContent = "A hadsereg és az USPD elfogott! Óvadék: -$2,500. Újraindulás Miami Beach-en...";
+    ov.style.display = "flex";
+
+    setTimeout(function() {
+      money = Math.max(0, money - 2500);
+      wanted = 0;
+      arrestProgress = 0;
+      hp = 100;
+      armor = 50;
+      inVehicle = false;
+      mateGroup.visible = true;
+      mateGroup.position.set(72, 0, 10);
+      playerCar.position.set(76, 0, 14);
+      carSpeed = 0;
+      clearAllPolice();
+      ov.style.display = "none";
+      bustedLock = false;
+      updateHUD();
+      notify("Kiengedtek az őrsről (-$2,500 óvadék). A 6★ körözés és a városzár feloldva.");
+    }, 3200);
+  }
+
+  function updateHUD() {
+    document.getElementById('money-val').textContent = "$" + money.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    document.getElementById('hp-bar').style.width = Math.max(0, hp) + "%";
+    document.getElementById('arm-bar').style.width = Math.max(0, armor) + "%";
+
+    var s = "";
+    for (var i = 0; i < 6; i++) s += i < wanted ? "★" : "☆";
+    var wEl = document.getElementById('wanted');
+    wEl.textContent = s;
+    wEl.classList.toggle('max-wanted', wanted >= 6);
+
+    document.getElementById('weapon-name').textContent = "Fegyver: " + weapons[weaponIdx].name + " (X: váltás)";
+
+    var px = inVehicle ? playerCar.position.x : mateGroup.position.x;
+    var pz = inVehicle ? playerCar.position.z : mateGroup.position.z;
+    var zn = "New York – Manhattan Felhőkarcolók";
+    if (px > 42) zn = "Miami – Ocean Drive & Pálmafák";
+    else if (px < -105) zn = "Las Vegas – Kaszinó Strip";
+    else if (Math.abs(pz) > 125) zn = "Route 66 Sztráda";
+    document.getElementById('zone-name').textContent = zn;
+  }
+
+  window.teleportZone = function(idx) {
+    var spots = [
+      { x: 72, z: 10, name: "Miami Beach – Ocean Drive" },
+      { x: 0, z: 10, name: "New York – Manhattan" },
+      { x: -125, z: 10, name: "Las Vegas Strip" },
+      { x: 0, z: -145, name: "Route 66 Sztráda" }
+    ];
+    var sp = spots[idx] || spots[0];
+    if (inVehicle) {
+      playerCar.position.set(sp.x, 0, sp.z);
+      carSpeed = 0;
+    } else {
+      mateGroup.position.set(sp.x, 0, sp.z);
+      playerCar.position.set(sp.x + 4.5, 0, sp.z + 2);
+    }
+    document.querySelectorAll('.loc-btn').forEach(function(b, i) { b.classList.toggle('active', i === idx); });
+    updateHUD();
+    notify("Megérkeztünk: " + sp.name + ".");
+  };
+
+  window.toggleVehicle = function() {
+    if (!inVehicle) {
+      if (mateGroup.position.distanceTo(playerCar.position) > 7.5) {
+        notify("Túl messze vagy a sportkocsitól! Sétálj közelebb.");
+        return;
+      }
+      inVehicle = true;
+      mateGroup.visible = false;
+      carSpeed = 0;
+      notify("Beültél a Miami sportkocsiba. WASD: vezetés, F: kiszállás.");
+    } else {
+      inVehicle = false;
+      carSpeed = 0;
+      mateGroup.visible = true;
+      var offset = new THREE.Vector3(-2.4, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerCar.rotation.y);
+      mateGroup.position.copy(playerCar.position).add(offset);
+      mateGroup.position.y = 0;
+      notify("Kiszálltál a kocsiból.");
+    }
+    updateHUD();
+  };
+
+  window.cycleWeapon = function() {
+    weaponIdx = (weaponIdx + 1) % weapons.length;
+    updateHUD();
+    notify("Fegyver: " + weapons[weaponIdx].name);
+  };
+
+  window.openShop = function() {
+    if (money >= 1000) {
+      money -= 1000;
+      hp = 100;
+      armor = 100;
+      updateHUD();
+      notify("Életerő és golyóálló mellény feltöltve (-$1,000).");
+    } else {
+      notify("Nincs elég dollárod ($1,000 kell).");
+    }
+  };
+
+  function shoot() {
+    if (inVehicle || bustedLock) return;
+    var bMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    var dir = new THREE.Vector3(Math.sin(camYaw), -Math.sin(camPitch) * 0.25, Math.cos(camYaw)).normalize();
+    bMesh.position.copy(mateGroup.position).add(new THREE.Vector3(0, 1.5, 0)).addScaledVector(dir, 0.9);
+    scene.add(bMesh);
+    bullets.push({ mesh: bMesh, dir: dir, life: 75 });
+  }
+
+  canvas.addEventListener('click', function() {
+    if (canvas.requestPointerLock) canvas.requestPointerLock();
+    shoot();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (document.pointerLockElement === canvas) {
+      camYaw -= e.movementX * 0.0028;
+      camPitch = Math.max(-0.2, Math.min(0.75, camPitch + e.movementY * 0.0022));
+    }
+  });
+
+  window.addEventListener('keydown', function(e) {
+    if (!loaded && (e.code === 'Enter' || e.code === 'Escape')) {
+      window.skipLoad();
+      return;
+    }
+    keys[e.code] = true;
+    if (e.code === 'KeyF') { e.preventDefault(); window.toggleVehicle(); }
+    else if (e.code === 'KeyX') { e.preventDefault(); window.cycleWeapon(); }
+    else if (e.code === 'KeyM') { e.preventDefault(); window.startNextMission(); }
+    else if (e.code === 'KeyB') { e.preventDefault(); window.startRobbery(); }
+    else if (e.code === 'KeyK') { e.preventDefault(); window.triggerSixStars(); }
+    else if (e.code === 'KeyR') { e.preventDefault(); window.openShop(); }
+    else if (e.code === 'Space' && !inVehicle && onGround) {
+      e.preventDefault();
+      velY = 0.28;
+      onGround = false;
+    }
+    else if (e.code === 'Digit1') window.teleportZone(0);
+    else if (e.code === 'Digit2') window.teleportZone(1);
+    else if (e.code === 'Digit3') window.teleportZone(2);
+    else if (e.code === 'Digit4') window.teleportZone(3);
+  });
+  window.addEventListener('keyup', function(e) { keys[e.code] = false; });
+
+  window.addEventListener('resize', function() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  function checkCollision(nx, nz) {
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) return true;
+    }
+    return false;
+  }
+
+  // Minimap
+  var mmCanvas = document.getElementById('minimap');
+  var mmCtx = mmCanvas.getContext('2d');
+  function drawMinimap() {
+    mmCtx.fillStyle = "#130c24";
+    mmCtx.fillRect(0, 0, 150, 150);
+
+    mmCtx.fillStyle = "#fde047";
+    mmCtx.fillRect(96, 0, 10, 150);
+    mmCtx.fillStyle = "#06b6d4";
+    mmCtx.fillRect(106, 0, 44, 150);
+
+    mmCtx.fillStyle = "#475569";
+    mmCtx.fillRect(73, 0, 4, 150);
+    mmCtx.fillRect(0, 73, 150, 4);
+    mmCtx.fillRect(91, 0, 3, 150);
+    mmCtx.fillRect(42, 0, 3, 150);
+
+    // 6★ Városzár zónák a minimapon
+    if (lockdownActive) {
+      mmCtx.strokeStyle = "#ef4444";
+      mmCtx.lineWidth = 1.5;
+      [72, 0, -125].forEach(function(zx) {
+        var mx = 75 + (zx / 300) * 72;
+        var mz = 75 + (-15 / 300) * 72;
+        mmCtx.strokeRect(mx - 5, mz - 5, 10, 10);
+      });
+    }
+
+    mmCtx.fillStyle = "rgba(255,255,255,0.45)";
+    civilians.forEach(function(cv) {
+      if (!cv.alive) return;
+      var vx = 75 + (cv.rig.group.position.x / 300) * 72;
+      var vz = 75 + (cv.rig.group.position.z / 300) * 72;
+      mmCtx.fillRect(vx - 1, vz - 1, 2, 2);
+    });
+
+    var blink = Math.floor(Date.now() / 200) % 2 === 0;
+    mmCtx.fillStyle = blink ? "#ef4444" : "#3b82f6";
+    policeUnits.forEach(function(pu) {
+      var px = 75 + (pu.rig.group.position.x / 300) * 72;
+      var pz = 75 + (pu.rig.group.position.z / 300) * 72;
+      mmCtx.beginPath();
+      mmCtx.arc(px, pz, 2.8, 0, Math.PI * 2);
+      mmCtx.fill();
+    });
+    policeCars.forEach(function(pc) {
+      var px = 75 + (pc.mesh.position.x / 300) * 72;
+      var pz = 75 + (pc.mesh.position.z / 300) * 72;
+      mmCtx.fillRect(px - 3, pz - 3, 6, 6);
+    });
+
+    // Katonák (olívazöld)
+    mmCtx.fillStyle = "#84cc16";
+    militarySoldiers.forEach(function(ms) {
+      var sx = 75 + (ms.rig.group.position.x / 300) * 72;
+      var sz = 75 + (ms.rig.group.position.z / 300) * 72;
+      mmCtx.fillRect(sx - 2.5, sz - 2.5, 5, 5);
+    });
+
+    // Tankok (nagy sötétzöld/vörös jelölés)
+    mmCtx.fillStyle = "#f97316";
+    militaryTanks.forEach(function(mt) {
+      var txp = 75 + (mt.mesh.position.x / 300) * 72;
+      var tzp = 75 + (mt.mesh.position.z / 300) * 72;
+      mmCtx.fillRect(txp - 4.5, tzp - 4.5, 9, 9);
+    });
+
+    if (missionActive) {
+      var m = missions[currentMissionIdx];
+      var mx = 75 + (m.x / 300) * 72;
+      var mz = 75 + (m.z / 300) * 72;
+      mmCtx.fillStyle = "#facc15";
+      mmCtx.beginPath();
+      mmCtx.arc(mx, mz, 4.5, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    if (heistActive) {
+      var h = heists[heistIdx];
+      var hx = 75 + (h.x / 300) * 72;
+      var hz = 75 + (h.z / 300) * 72;
+      mmCtx.fillStyle = "#ef4444";
+      mmCtx.beginPath();
+      mmCtx.arc(hx, hz, 5, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    var cx = 75 + (playerCar.position.x / 300) * 72;
+    var cz = 75 + (playerCar.position.z / 300) * 72;
+    mmCtx.fillStyle = "#f472b6";
+    mmCtx.fillRect(cx - 2.5, cz - 2.5, 5, 5);
+
+    var target = inVehicle ? playerCar.position : mateGroup.position;
+    var tx = 75 + (target.x / 300) * 72;
+    var tz = 75 + (target.z / 300) * 72;
+    mmCtx.fillStyle = "#38bdf8";
+    mmCtx.beginPath();
+    mmCtx.arc(tx, tz, 3.5, 0, Math.PI * 2);
+    mmCtx.fill();
+  }
+
+  // 10. Fő 3D Játékciklus
+  function animate() {
+    requestAnimationFrame(animate);
+    if (bustedLock) {
+      renderer.render(scene, camera);
+      return;
+    }
+
+    var forward = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+    var strafe = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+    if (keys['KeyQ']) camYaw += 0.035;
+    if (keys['KeyE']) camYaw -= 0.035;
+
+    if (inVehicle) {
+      if (forward !== 0) carSpeed += forward * 0.028;
+      else carSpeed *= 0.94;
+      carSpeed = Math.max(-0.58, Math.min(1.24, carSpeed));
+      if (Math.abs(carSpeed) > 0.02) {
+        playerCar.rotation.y -= strafe * 0.038 * (carSpeed > 0 ? 1 : -1);
+      }
+      var nx = playerCar.position.x + Math.sin(playerCar.rotation.y) * carSpeed;
+      var nz = playerCar.position.z + Math.cos(playerCar.rotation.y) * carSpeed;
+      if (!checkCollision(nx, nz) && Math.abs(nx) < 280 && Math.abs(nz) < 280) {
+        playerCar.position.x = nx;
+        playerCar.position.z = nz;
+      } else {
+        carSpeed = -carSpeed * 0.3;
+      }
+      mateGroup.position.copy(playerCar.position);
+    } else {
+      var speed = keys['ShiftLeft'] ? 0.34 : 0.19;
+      var moveVec = new THREE.Vector3();
+      if (forward !== 0 || strafe !== 0) {
+        var sinY = Math.sin(camYaw);
+        var cosY = Math.cos(camYaw);
+        moveVec.x = sinY * forward - cosY * strafe;
+        moveVec.z = cosY * forward + sinY * strafe;
+        moveVec.normalize().multiplyScalar(speed);
+
+        var nextX = mateGroup.position.x + moveVec.x;
+        var nextZ = mateGroup.position.z + moveVec.z;
+        if (!checkCollision(nextX, mateGroup.position.z) && Math.abs(nextX) < 280) mateGroup.position.x = nextX;
+        if (!checkCollision(mateGroup.position.x, nextZ) && Math.abs(nextZ) < 280) mateGroup.position.z = nextZ;
+
+        mateGroup.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+        walkAnim += 0.22;
+        mateRig.lLeg.rotation.x = Math.sin(walkAnim) * 0.65;
+        mateRig.rLeg.rotation.x = -Math.sin(walkAnim) * 0.65;
+        mateRig.lArm.rotation.x = -Math.sin(walkAnim) * 0.5;
+      } else {
+        mateRig.lLeg.rotation.x = 0;
+        mateRig.rLeg.rotation.x = 0;
+        mateRig.lArm.rotation.x = 0;
+      }
+
+      if (!onGround) {
+        mateGroup.position.y += velY;
+        velY -= 0.016;
+        if (mateGroup.position.y <= 0) {
+          mateGroup.position.y = 0;
+          velY = 0;
+          onGround = true;
+        }
+      }
+    }
+
+    var playerPos = inVehicle ? playerCar.position : mateGroup.position;
+
+    if (missionActive) {
+      var m = missions[currentMissionIdx];
+      mRing.rotation.z += 0.04;
+      if (Math.hypot(playerPos.x - m.x, playerPos.z - m.z) < 4.5) {
+        money += m.reward;
+        missionActive = false;
+        missionMarker.visible = false;
+        notify("USA KÜLDETÉS TELJESÍTVE: " + m.title + "! Jutalom: +$" + m.reward.toLocaleString('en-US') + "!");
+        updateHUD();
+      }
+      updateMissionUI();
+    }
+
+    if (heistActive) {
+      var h = heists[heistIdx];
+      hRing.rotation.z -= 0.05;
+      hSafe.rotation.y += 0.02;
+      var st = document.getElementById('rob-status');
+      var hDist = Math.hypot(playerPos.x - h.x, playerPos.z - h.z);
+      if (hDist < 5.2) {
+        crackProgress += 1.35;
+        if (st) {
+          st.style.display = "block";
+          st.textContent = "SZÉF TÖRÉSE (" + h.name + "): " + Math.min(100, Math.round(crackProgress)) + "%";
+        }
+        if (crackProgress >= 100) {
+          money += h.payout;
+          heistActive = false;
+          heistMarker.visible = false;
+          crackProgress = 0;
+          if (st) st.style.display = "none";
+          wanted = Math.min(6, Math.max(wanted, h.stars));
+          spawnPoliceWave();
+          updateHUD();
+          notify("SIKERES RABLÁS (" + h.name + ")! Zsákmány: +$" + h.payout.toLocaleString('en-US') + "! Körözés: " + wanted + "★!");
+        }
+      } else {
+        if (st) {
+          st.style.display = "block";
+          st.textContent = "RABLÁS: " + h.name + " (" + Math.round(hDist) + " m)";
+        }
+      }
+    }
+
+    civilians.forEach(function(cv) {
+      if (!cv.alive) {
+        cv.respawnTimer--;
+        if (cv.respawnTimer <= 0) {
+          cv.alive = true;
+          cv.rig.group.visible = true;
+        }
+        return;
+      }
+      cv.walkPhase += 0.1;
+      cv.rig.lLeg.rotation.x = Math.sin(cv.walkPhase) * 0.45;
+      cv.rig.rLeg.rotation.x = -Math.sin(cv.walkPhase) * 0.45;
+      var cx = cv.rig.group.position.x + cv.dirX * 0.04;
+      var cz = cv.rig.group.position.z + cv.dirZ * 0.04;
+      if (checkCollision(cx, cz) || Math.abs(cx) > 250 || Math.abs(cz) > 250) {
+        cv.dirX = -cv.dirX;
+        cv.dirZ = -cv.dirZ;
+      } else {
+        cv.rig.group.position.set(cx, 0, cz);
+        cv.rig.group.rotation.y = Math.atan2(cv.dirX, cv.dirZ);
+      }
+
+      if (inVehicle && Math.abs(carSpeed) > 0.25 && cv.rig.group.position.distanceTo(playerCar.position) < 2.2) {
+        cv.alive = false;
+        cv.rig.group.visible = false;
+        cv.respawnTimer = 600;
+        addWanted(1);
+        notify("Elütöttél egy járókelőt! Riasztás: " + wanted + "★!");
+      }
+    });
+
+    if (wanted > 0) {
+      spawnPoliceWave();
+      var nearCop = false;
+
+      policeUnits.forEach(function(pu) {
+        var toPlayer = new THREE.Vector3().subVectors(playerPos, pu.rig.group.position);
+        toPlayer.y = 0;
+        var dist = toPlayer.length();
+        toPlayer.normalize();
+
+        if (dist > 1.8) {
+          var copSpeed = 0.14 + wanted * 0.016;
+          var nx = pu.rig.group.position.x + toPlayer.x * copSpeed;
+          var nz = pu.rig.group.position.z + toPlayer.z * copSpeed;
+          if (!checkCollision(nx, nz)) {
+            pu.rig.group.position.set(nx, 0, nz);
+          }
+          pu.rig.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+          pu.walkPhase += 0.24;
+          pu.rig.lLeg.rotation.x = Math.sin(pu.walkPhase) * 0.7;
+          pu.rig.rLeg.rotation.x = -Math.sin(pu.walkPhase) * 0.7;
+        }
+
+        if (dist < 2.6 && (!inVehicle || Math.abs(carSpeed) < 0.15)) {
+          nearCop = true;
+        }
+
+        if (wanted >= 2 && dist < 32) {
+          pu.shootCooldown--;
+          if (pu.shootCooldown <= 0) {
+            pu.shootCooldown = 90;
+            var pb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 5, 5), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            pb.position.copy(pu.rig.group.position).add(new THREE.Vector3(0, 1.5, 0));
+            scene.add(pb);
+            enemyBullets.push({ mesh: pb, dir: toPlayer.clone(), speed: 1.45, dmgHp: 15, dmgArm: 12, life: 60 });
+          }
+        }
+      });
+
+      var sirenFlash = Math.floor(Date.now() / 160) % 2 === 0;
+      policeCars.forEach(function(pc) {
+        if (pc.mesh.userData.sirenRed) {
+          pc.mesh.userData.sirenRed.visible = sirenFlash;
+          pc.mesh.userData.sirenBlue.visible = !sirenFlash;
+        }
+        var toP = new THREE.Vector3().subVectors(playerPos, pc.mesh.position);
+        toP.y = 0;
+        var d = toP.length();
+        toP.normalize();
+        if (d > 5.5) {
+          var cSpd = 0.38 + wanted * 0.04;
+          var nx = pc.mesh.position.x + toP.x * cSpd;
+          var nz = pc.mesh.position.z + toP.z * cSpd;
+          if (!checkCollision(nx, nz)) {
+            pc.mesh.position.set(nx, 0, nz);
+          }
+          pc.mesh.rotation.y = Math.atan2(toP.x, toP.z);
+        } else if (!inVehicle || Math.abs(carSpeed) < 0.12) {
+          nearCop = true;
+        }
+      });
+
+      // 6★ Rohamkatonák mozgása és lövése
+      militarySoldiers.forEach(function(ms) {
+        var toPl = new THREE.Vector3().subVectors(playerPos, ms.rig.group.position);
+        toPl.y = 0;
+        var dPl = toPl.length();
+        toPl.normalize();
+
+        if (dPl > 3.0) {
+          var nx = ms.rig.group.position.x + toPl.x * 0.23;
+          var nz = ms.rig.group.position.z + toPl.z * 0.23;
+          if (!checkCollision(nx, nz)) ms.rig.group.position.set(nx, 0, nz);
+          ms.rig.group.rotation.y = Math.atan2(toPl.x, toPl.z);
+          ms.walkPhase += 0.28;
+          ms.rig.lLeg.rotation.x = Math.sin(ms.walkPhase) * 0.75;
+          ms.rig.rLeg.rotation.x = -Math.sin(ms.walkPhase) * 0.75;
+        }
+
+        if (dPl < 42) {
+          ms.shootCooldown--;
+          if (ms.shootCooldown <= 0) {
+            ms.shootCooldown = 48;
+            var sb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+            sb.position.copy(ms.rig.group.position).add(new THREE.Vector3(0, 1.55, 0));
+            scene.add(sb);
+            enemyBullets.push({ mesh: sb, dir: toPl.clone(), speed: 1.85, dmgHp: 18, dmgArm: 18, life: 70 });
+          }
+        }
+      });
+
+      // 6★ Harctankok mozgása és ágyúlövése
+      militaryTanks.forEach(function(mt) {
+        var toT = new THREE.Vector3().subVectors(playerPos, mt.mesh.position);
+        toT.y = 0;
+        var distT = toT.length();
+        toT.normalize();
+
+        if (distT > 8.5) {
+          var tSpd = 0.28;
+          var nx = mt.mesh.position.x + toT.x * tSpd;
+          var nz = mt.mesh.position.z + toT.z * tSpd;
+          if (!checkCollision(nx, nz)) mt.mesh.position.set(nx, 0, nz);
+          mt.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+        }
+
+        // Ha a tank közel ér a játékos autójához, megrongálja / lelassítja
+        if (inVehicle && mt.mesh.position.distanceTo(playerCar.position) < 5.5) {
+          carSpeed *= 0.7;
+          if (armor > 0) armor = Math.max(0, armor - 1.5);
+          else hp = Math.max(0, hp - 1.5);
+        }
+
+        if (distT < 65) {
+          mt.cannonCooldown--;
+          if (mt.cannonCooldown <= 0) {
+            mt.cannonCooldown = 120;
+            var shell = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            shell.position.copy(mt.mesh.position).add(new THREE.Vector3(0, 1.8, 0)).addScaledVector(toT, 3.8);
+            scene.add(shell);
+            enemyBullets.push({ mesh: shell, dir: toT.clone(), speed: 1.55, dmgHp: 35, dmgArm: 35, life: 95, isShell: true });
+          }
+        }
+      });
+
+      if (nearCop) {
+        arrestProgress += 1.6;
+        notify("VIGYÁZZ! Próbálnak elkapni (" + Math.min(100, Math.round(arrestProgress)) + "%) – Menekülj!");
+        if (arrestProgress >= 100) {
+          triggerBusted("BUSTED! ELKAPTAK!");
+        }
+      } else {
+        arrestProgress = Math.max(0, arrestProgress - 0.8);
+      }
+
+      var closestCopDist = 999;
+      policeUnits.forEach(function(pu) { closestCopDist = Math.min(closestCopDist, pu.rig.group.position.distanceTo(playerPos)); });
+      policeCars.forEach(function(pc) { closestCopDist = Math.min(closestCopDist, pc.mesh.position.distanceTo(playerPos)); });
+      militarySoldiers.forEach(function(ms) { closestCopDist = Math.min(closestCopDist, ms.rig.group.position.distanceTo(playerPos)); });
+      militaryTanks.forEach(function(mt) { closestCopDist = Math.min(closestCopDist, mt.mesh.position.distanceTo(playerPos)); });
+
+      if (closestCopDist > 75) {
+        wantedCooldown--;
+        if (wantedCooldown <= 0) {
+          wanted = Math.max(0, wanted - 1);
+          wantedCooldown = 600;
+          if (wanted < 6) disableCityLockdown();
+          if (wanted === 0) {
+            clearAllPolice();
+            notify("Leráztad az üldözőket! A körözés megszűnt.");
+          }
+          updateHUD();
+        }
+      }
+    }
+
+    trafficCars.forEach(function(tc) {
+      if (tc.axis === 'z') {
+        tc.mesh.position.z += tc.speed * tc.dir;
+        if (tc.mesh.position.z > tc.max) tc.mesh.position.z = tc.min;
+        if (tc.mesh.position.z < tc.min) tc.mesh.position.z = tc.max;
+      } else {
+        tc.mesh.position.x += tc.speed * tc.dir;
+        if (tc.mesh.position.x > tc.max) tc.mesh.position.x = tc.min;
+        if (tc.mesh.position.x < tc.min) tc.mesh.position.x = tc.max;
+      }
+    });
+
+    // Játékos lövedékei
+    for (var bi = bullets.length - 1; bi >= 0; bi--) {
+      var b = bullets[bi];
+      b.mesh.position.addScaledVector(b.dir, weapons[weaponIdx].speed);
+      b.life--;
+
+      for (var pi = policeUnits.length - 1; pi >= 0; pi--) {
+        var pu = policeUnits[pi];
+        if (b.mesh.position.distanceTo(pu.rig.group.position.clone().add(new THREE.Vector3(0, 1.2, 0))) < 1.2) {
+          pu.hp -= weapons[weaponIdx].dmg;
+          b.life = 0;
+          if (pu.hp <= 0) {
+            scene.remove(pu.rig.group);
+            policeUnits.splice(pi, 1);
+            addWanted(1);
+            notify("USPD rendőr ártalmatlanítva! Körözés: " + wanted + "★");
+          }
+        }
+      }
+
+      for (var msi = militarySoldiers.length - 1; msi >= 0; msi--) {
+        var ms = militarySoldiers[msi];
+        if (b.mesh.position.distanceTo(ms.rig.group.position.clone().add(new THREE.Vector3(0, 1.2, 0))) < 1.25) {
+          ms.hp -= weapons[weaponIdx].dmg;
+          b.life = 0;
+          if (ms.hp <= 0) {
+            scene.remove(ms.rig.group);
+            militarySoldiers.splice(msi, 1);
+            money += 1500;
+            notify("Katonai egység kiiktatva (+$1,500)!");
+          }
+        }
+      }
+
+      for (var mti = militaryTanks.length - 1; mti >= 0; mti--) {
+        var mt = militaryTanks[mti];
+        if (b.mesh.position.distanceTo(mt.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0))) < 2.8) {
+          mt.hp -= weapons[weaponIdx].dmg;
+          b.life = 0;
+          if (mt.hp <= 0) {
+            scene.remove(mt.mesh);
+            militaryTanks.splice(mti, 1);
+            money += 10000;
+            notify("HARCTANK MEGSEMMISÍTVE! Jutalom: +$10,000!");
+          }
+        }
+      }
+
+      for (var ci = 0; ci < civilians.length; ci++) {
+        var cv = civilians[ci];
+        if (cv.alive && b.mesh.position.distanceTo(cv.rig.group.position.clone().add(new THREE.Vector3(0, 1.2, 0))) < 1.2) {
+          cv.alive = false;
+          cv.rig.group.visible = false;
+          cv.respawnTimer = 600;
+          b.life = 0;
+          money += 500;
+          addWanted(1);
+          notify("Lövöldözés az utcán! Körözés: " + wanted + "★!");
+        }
+      }
+
+      if (b.life <= 0) {
+        scene.remove(b.mesh);
+        bullets.splice(bi, 1);
+      }
+    }
+
+    // Rendőr / Katona / Tank lövedékei
+    for (var pbi = enemyBullets.length - 1; pbi >= 0; pbi--) {
+      var pb = enemyBullets[pbi];
+      pb.mesh.position.addScaledVector(pb.dir, pb.speed);
+      pb.life--;
+      var hitRadius = pb.isShell ? 2.6 : 1.25;
+      if (pb.mesh.position.distanceTo(playerPos.clone().add(new THREE.Vector3(0, 1.2, 0))) < hitRadius) {
+        pb.life = 0;
+        if (armor > 0) armor = Math.max(0, armor - pb.dmgArm);
+        else hp = Math.max(0, hp - pb.dmgHp);
+        updateHUD();
+        if (hp <= 0) {
+          triggerBusted("A HADSEREG ELKAPOTT!");
+        }
+      }
+      if (pb.life <= 0) {
+        scene.remove(pb.mesh);
+        enemyBullets.splice(pbi, 1);
+      }
+    }
+
+    var camDist = inVehicle ? 9.5 : 5.8;
+    var camHeight = inVehicle ? 3.8 : 2.6;
+    var yawToUse = inVehicle ? (playerCar.rotation.y + camYaw * 0.4) : camYaw;
+    var camX = playerPos.x - Math.sin(yawToUse) * camDist;
+    var camZ = playerPos.z - Math.cos(yawToUse) * camDist;
+    var camY = playerPos.y + camHeight + camPitch * 3.5;
+
+    camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.18);
+    camera.lookAt(playerPos.x, playerPos.y + 1.6, playerPos.z);
+
+    updateHUD();
+    drawMinimap();
+    renderer.render(scene, camera);
+  }
+
+  updateHUD();
+  updateMissionUI();
+  animate();
+})();
+</script>
+</body>
+</html>
